@@ -13,9 +13,11 @@ if [[ $EUID -ne 0 ]]; then
    exit 1
 fi
 
-# 2. 清理旧配置，防止冗余或冲突
-sed -i '/net.core.default_qdisc/d' /etc/sysctl.conf
-sed -i '/net.ipv4.tcp_congestion_control/d' /etc/sysctl.conf
+# 2. 清理旧配置，防止冗余或冲突 (增加文件判断，避免报错)
+if [ -f /etc/sysctl.conf ]; then
+    sed -i '/net.core.default_qdisc/d' /etc/sysctl.conf
+    sed -i '/net.ipv4.tcp_congestion_control/d' /etc/sysctl.conf
+fi
 
 # 3. 创建独立配置文件 (高优先级)
 cat > /etc/sysctl.d/99-z-bbr.conf << 'INNER'
@@ -30,6 +32,8 @@ if [ ! -f /etc/modules-load.d/bbr.conf ]; then
 fi
 
 # 5. 立即生效配置
+# 提前手动加载模块，确保下面的 sysctl 能顺利挂载 bbr 并且通过最终检测
+modprobe tcp_bbr 2>/dev/null || true
 sysctl -p /etc/sysctl.d/99-z-bbr.conf
 
 # 6. 验证结果
